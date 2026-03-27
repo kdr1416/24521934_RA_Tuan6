@@ -1,8 +1,11 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { StyleSheet, TextInput, TouchableOpacity, Text, Alert, Image, View } from "react-native";
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import PostScreen from './PostScreen'
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const Stack = createStackNavigator();
 
@@ -13,11 +16,33 @@ const userDatabase = [
 function LoginScreen({navigation}) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const handleLogin = () => {
+  useEffect(() => {
+    const checkLoginStatus = async () => {
+      const isLoggedIn = await AsyncStorage.getItem('@is_logged_in');
+      const savedUserData = await AsyncStorage.getItem('@login_data');
+
+      if (isLoggedIn === 'true' && savedUserData) {
+        // Nếu đã đăng nhập, nhảy thẳng vào trang Main
+        const userData = JSON.parse(savedUserData);
+        navigation.replace('Main', { userData });
+      }
+    };
+    checkLoginStatus();
+  }, []);
+  const handleLogin = async () => {
     const foundUser = userDatabase.find( u=>
       u.email === email && u.password === password);
     if(foundUser){
-      navigation.navigate('Profile', { userData: foundUser });
+      try{
+        await AsyncStorage.setItem('@is_logged_in', 'true');
+        await AsyncStorage.setItem('@login_data', JSON.stringify(foundUser));
+        navigation.reset({
+          index: 0,
+          routes: [{ name: 'Main', params: { userData: foundUser } }],
+        });
+      } catch(e) {
+        console.error('Lỗi lưu trạng thái đăng nhập!', e);
+      }
     }
     else {
       Alert.alert("Lỗi", "Email hoặc mật khẩu không đúng!");
@@ -183,8 +208,10 @@ function ProfileScreen({ navigation, route }) {
 
           <TouchableOpacity 
             style={styles.smallButton} 
-            onPress={() => {
+            onPress={ async () => {
               console.log("Đang thoát...");
+              await AsyncStorage.removeItem('@is_logged_in');
+              await AsyncStorage.removeItem('@login_data');
               navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
             }}
           >
@@ -196,14 +223,54 @@ function ProfileScreen({ navigation, route }) {
   );
 }
 
+const Tab = createBottomTabNavigator();
+
+function MainTab({ route }) {
+  const { userData } = route.params || {}; 
+  console.log("Đã mở maintab");
+
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        tabBarIcon: ({ focused, color, size }) => {
+          let iconName;
+
+          if (route.name === 'Home') {
+            // Nếu đang ở Home, dùng icon home, nếu không dùng icon home-outline
+            iconName = focused ? 'home' : 'home-outline';
+          } else if (route.name === 'ProfileTab') {
+            iconName = focused ? 'person' : 'person-outline';
+          }
+
+          // Trả về component Icon tương ứng
+          return <Ionicons name={iconName} size={size} color={color} />;
+        },
+        tabBarActiveTintColor: '#333',   // Màu khi Tab đang chọn (Đen)
+        tabBarInactiveTintColor: 'gray', // Màu khi Tab không chọn
+        tabBarStyle: { paddingBottom: 5, height: 60 }, // Chỉnh độ cao thanh Tab
+      })}>
+      <Tab.Screen 
+        name="Home" 
+        component={PostScreen} 
+        options={{ tabBarLabel: 'Bản tin' }}
+      />
+      <Tab.Screen 
+        name="ProfileTab" 
+        component={ProfileScreen} 
+        initialParams={{ userData }}
+        options={{ tabBarLabel: 'Cá nhân' }}
+      />
+    </Tab.Navigator>
+  );
+}
+
 export default function App() {
   return (
     <NavigationContainer>
-      <Stack.Navigator>
-        <Stack.Screen name = 'Login' component={LoginScreen}/>
-        <Stack.Screen name = 'Register' component={RegisterScreen}/>
-        <Stack.Screen name = 'Profile' component={ProfileScreen}/>
-        <Stack.Screen name = 'Posts' component={PostScreen}/>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen name='Login' component={LoginScreen}/>
+        <Stack.Screen name='Register' component={RegisterScreen}/>        
+        <Stack.Screen name='Main' component={MainTab}/>
       </Stack.Navigator>
     </NavigationContainer>
   );
