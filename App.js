@@ -6,12 +6,9 @@ import PostScreen from './PostScreen'
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import {getDBConnection, createTables, registerUser, loginUser} from './data/local_database'
 
 const Stack = createStackNavigator();
-
-const userDatabase = [
-  { name: "Alice", password: "123", email: "test@gmail.com" }
-];
 
 function LoginScreen({navigation}) {
   const [email, setEmail] = useState("");
@@ -20,7 +17,6 @@ function LoginScreen({navigation}) {
     const checkLoginStatus = async () => {
       const isLoggedIn = await AsyncStorage.getItem('@is_logged_in');
       const savedUserData = await AsyncStorage.getItem('@login_data');
-
       if (isLoggedIn === 'true' && savedUserData) {
         // Nếu đã đăng nhập, nhảy thẳng vào trang Main
         const userData = JSON.parse(savedUserData);
@@ -30,8 +26,10 @@ function LoginScreen({navigation}) {
     checkLoginStatus();
   }, []);
   const handleLogin = async () => {
-    const foundUser = userDatabase.find( u=>
-      u.email === email && u.password === password);
+    
+    const db = await getDBConnection();
+    await createTables(db);
+    const foundUser = await loginUser(db, email, password);
     if(foundUser){
       try{
         await AsyncStorage.setItem('@is_logged_in', 'true');
@@ -89,21 +87,21 @@ function RegisterScreen({ navigation }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  const handleRegister = () => {
-    if (!name || !email || !password) {
+  const handleRegister = async () => {
+    if (!name.trim() || !email.trim() || !password.trim()) {
       Alert.alert("Lỗi", "Vui lòng nhập đủ thông tin");
       return;
     }
-    const exists = userDatabase.some(u => u.email === email);
-    if (exists) {
-      Alert.alert("Lỗi", "Email này đã được đăng ký!");
-      return;
-    }
-    userDatabase.push({ name, email, password });
-    
-    Alert.alert("Thành công", "Đã tạo tài khoản!", [
+    const db = await getDBConnection();
+    await createTables(db);
+    try{
+      await registerUser(db, name, email, password);
+      Alert.alert("Thành công", "Đã tạo tài khoản!", [
       { text: "OK", onPress: () => navigation.navigate('Login') }
     ]);
+    }catch(e){
+      Alert.alert("Lỗi", "Email này đã được đăng ký hoặc có lỗi xảy ra!");
+    }
   };
   return (
     <View style={styles.screen}>

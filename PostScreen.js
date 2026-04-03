@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { StyleSheet, View, Text, FlatList, Image, Alert, TextInput, TouchableOpacity } from 'react-native';
 import {getPosts, storePosts} from './AsyStorage'
+import CommentSection from './components/CommentSection';
 
 const POSTS = [
   { id: '1', title: 'Học React Native', content: 'Hướng dẫn sử dụng FlatList căn bản.', image: 'https://picsum.photos/id/1/200/200' },
@@ -65,9 +66,7 @@ function PostScreen() {
         <Text style={styles.postBody} numberOfLines={2}>
           {item.content}
         </Text>
-        <TouchableOpacity style={styles.likeBtn}>
-          <Text style={styles.likeText}>❤️ Like</Text>
-        </TouchableOpacity>
+        <CommentSection postId={item.id} />
       </View>
     </View>
   );
